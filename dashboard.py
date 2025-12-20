@@ -1,127 +1,197 @@
 """
-Winda's Quant Dashboard - Debug Version
+Winda's Quant Dashboard - Ultra Reliable Version
 """
 import streamlit as st
 import yfinance as yf
 import pandas as pd
 import plotly.graph_objects as go
-import sys
+from datetime import datetime
 
-# Page config
+# Page config - minimal
 st.set_page_config(
     page_title="Winda's Quant Dashboard",
-    page_icon="📈",
-    layout="wide"
+    layout="wide",
+    initial_sidebar_state="expanded"
 )
 
-# Debug info in sidebar
-with st.sidebar:
-    st.markdown("### 🐛 Debug Info")
-    debug_mode = st.checkbox("Show Debug Info", value=False)
-    
 # Title
 st.title("📈 Winda's Quant Dashboard")
-st.markdown("*Built for learning and friendly competition!* 🎯")
+st.markdown("### Your First Deployed Python App! 🎉")
 
-# Sidebar controls
+# Sidebar
 with st.sidebar:
-    st.header("⚙️ Controls")
-    ticker = st.text_input("Stock Ticker", "SPY")
-    period = st.selectbox("Time Period", ["1mo", "3mo", "6mo", "1y", "2y", "5y"], index=3)
+    st.header("⚙️ Settings")
+    
+    # Simple ticker input
+    ticker = st.text_input(
+        "Stock Ticker",
+        value="SPY",
+        help="Examples: SPY, AAPL, TSLA, MSFT"
+    )
+    
+    # Simple period selector
+    period = st.selectbox(
+        "Time Period",
+        ["1mo", "3mo", "6mo", "1y", "2y"],
+        index=2
+    )
+    
+    # Chart type
+    chart_type = st.radio(
+        "Chart Type",
+        ["Line Chart", "Area Chart", "Candlestick"],
+        index=0
+    )
+    
+    st.markdown("---")
+    st.markdown("**Built with:**")
+    st.markdown("- Python 🐍")
+    st.markdown("- Streamlit ⚡")
+    st.markdown("- yFinance 📊")
+    st.markdown("- Plotly 📈")
 
-# Load data
-@st.cache_data
-def load_data(ticker, period):
-    try:
-        data = yf.download(ticker, period=period, progress=False)
-        return data
-    except Exception as e:
-        st.error(f"Error loading data: {e}")
-        return pd.DataFrame()
-
-# Main app
+# Main content
 if ticker:
+    # Show loading
     with st.spinner(f"Loading {ticker} data..."):
-        data = load_data(ticker, period)
-        
-        if data.empty:
-            st.error("❌ No data loaded. Please check the ticker symbol.")
-        else:
-            # Show basic info
-            col1, col2, col3 = st.columns(3)
-            with col1:
-                st.metric("Current Price", f"${data['Close'].iloc[-1]:.2f}")
-            with col2:
-                change_pct = ((data['Close'].iloc[-1] - data['Close'].iloc[0]) / data['Close'].iloc[0]) * 100
-                st.metric("Total Change", f"{change_pct:.2f}%")
-            with col3:
-                st.metric("Days", len(data))
+        try:
+            # Load data
+            data = yf.download(ticker, period=period, progress=False)
             
-            # METHOD 1: Try Streamlit's native chart first (always works)
-            st.subheader("📈 Price Chart (Streamlit Native)")
-            try:
+            if data.empty:
+                st.error(f"❌ No data found for {ticker}")
+            else:
+                # Display metrics
+                col1, col2, col3, col4 = st.columns(4)
+                
+                current_price = float(data['Close'].iloc[-1])
+                change = float(data['Close'].iloc[-1] - data['Close'].iloc[0])
+                change_pct = (change / data['Close'].iloc[0]) * 100
+                
+                with col1:
+                    st.metric("Current Price", f"${current_price:.2f}")
+                with col2:
+                    arrow = "📈" if change > 0 else "📉"
+                    st.metric(f"{arrow} Change", f"${change:.2f}", f"{change_pct:.2f}%")
+                with col3:
+                    st.metric("High", f"${data['High'].max():.2f}")
+                with col4:
+                    st.metric("Low", f"${data['Low'].min():.2f}")
+                
+                # OPTION 1: Streamlit's built-in chart (most reliable)
+                st.subheader("📊 Price History (Streamlit Native)")
                 st.line_chart(data['Close'])
-                st.success("✅ Streamlit chart loaded successfully!")
-            except Exception as e:
-                st.error(f"Streamlit chart error: {e}")
-            
-            # METHOD 2: Try Plotly chart
-            st.subheader("📊 Price Chart (Plotly Interactive)")
-            try:
-                # Create a simple Plotly figure
-                fig = go.Figure(
-                    data=go.Scatter(
-                        x=data.index,
-                        y=data['Close'],
-                        mode='lines',
-                        name='Price',
-                        line=dict(color='blue')
+                
+                # OPTION 2: Try Plotly if available
+                try:
+                    st.subheader("📈 Interactive Chart (Plotly)")
+                    
+                    if chart_type == "Line Chart":
+                        fig = go.Figure(
+                            data=go.Scatter(
+                                x=data.index,
+                                y=data['Close'],
+                                mode='lines',
+                                line=dict(color='blue', width=2),
+                                name='Price'
+                            )
+                        )
+                    elif chart_type == "Area Chart":
+                        fig = go.Figure(
+                            data=go.Scatter(
+                                x=data.index,
+                                y=data['Close'],
+                                mode='lines',
+                                fill='tozeroy',
+                                line=dict(color='green', width=2),
+                                name='Price'
+                            )
+                        )
+                    else:  # Candlestick
+                        fig = go.Figure(
+                            data=go.Candlestick(
+                                x=data.index,
+                                open=data['Open'],
+                                high=data['High'],
+                                low=data['Low'],
+                                close=data['Close'],
+                                name='OHLC'
+                            )
+                        )
+                    
+                    fig.update_layout(
+                        title=f"{ticker} - {period}",
+                        xaxis_title="Date",
+                        yaxis_title="Price ($)",
+                        height=500,
+                        template="plotly_white",
+                        showlegend=False
                     )
-                )
-                
-                fig.update_layout(
-                    title=f"{ticker} Price History",
-                    xaxis_title="Date",
-                    yaxis_title="Price ($)",
-                    height=500,
-                    template="plotly_white"
-                )
-                
-                # Try to display the chart
-                st.plotly_chart(fig, use_container_width=True)
-                st.success("✅ Plotly chart loaded successfully!")
-                
-            except Exception as e:
-                st.error(f"Plotly chart error: {e}")
-                st.info("💡 Try installing: pip install kaleido")
-            
-            # Show raw data for debugging
-            if debug_mode:
-                with st.expander("🔍 Debug Data"):
-                    st.write("Data shape:", data.shape)
-                    st.write("Data columns:", list(data.columns))
-                    st.write("First few rows:", data.head())
-                    st.write("Last few rows:", data.tail())
                     
-                    # Check for NaN values
-                    st.write("NaN values in Close:", data['Close'].isna().sum())
+                    # Display Plotly chart
+                    st.plotly_chart(fig, use_container_width=True)
                     
-                    # Data types
-                    st.write("Data types:", data.dtypes)
-                    
-                    # Python and package versions
-                    st.write("Python version:", sys.version)
-                    st.write("Streamlit version:", st.__version__)
-                    try:
-                        st.write("Plotly version:", go.__version__)
-                    except:
-                        st.write("Plotly version: Unknown")
+                except Exception as e:
+                    st.info("Plotly chart unavailable. Using Streamlit charts instead.")
+                    # Show additional Streamlit charts
+                    st.area_chart(data['Close'])
+                
+                # Data table
+                with st.expander("📋 View Raw Data"):
+                    st.dataframe(data.tail(20), use_container_width=True)
+                
+                # Statistics
+                with st.expander("📊 Statistics"):
+                    stats = pd.DataFrame({
+                        'Statistic': ['Mean', 'Median', 'Std Dev', 'Min', 'Max', '25%', '75%'],
+                        'Price ($)': [
+                            f"${data['Close'].mean():.2f}",
+                            f"${data['Close'].median():.2f}",
+                            f"${data['Close'].std():.2f}",
+                            f"${data['Close'].min():.2f}",
+                            f"${data['Close'].max():.2f}",
+                            f"${data['Close'].quantile(0.25):.2f}",
+                            f"${data['Close'].quantile(0.75):.2f}"
+                        ]
+                    })
+                    st.table(stats)
+                
+                # Success message
+                st.success(f"✅ Successfully loaded {len(data)} days of {ticker} data!")
+                
+        except Exception as e:
+            st.error(f"Error: {str(e)}")
+            st.info("Try a different ticker or refresh the page.")
+
+# About section
+st.markdown("---")
+st.markdown("### 🎓 About This Project")
+st.markdown("""
+This is my **first deployed Python application**! I built it to:
+- Learn quantitative analysis
+- Practice Python coding  
+- Create something visual and useful
+- Win a friendly bet with a friend 😉
+
+**Tech Stack:**
+- **Frontend**: Streamlit
+- **Data**: Yahoo Finance API
+- **Charts**: Plotly & Streamlit
+- **Hosting**: Streamlit Cloud
+
+**Next Steps:**
+1. Add prediction features
+2. Compare multiple stocks
+3. Add news sentiment
+4. Create trading simulations
+""")
 
 # Footer
 st.markdown("---")
-st.markdown("""
-<div style="text-align: center; color: #666;">
-    <p>✨ <strong>Winda's Quant Dashboard</strong> ✨</p>
-    <p>Successfully deployed! | Not financial advice</p>
-</div>
-""", unsafe_allow_html=True)
+st.markdown(
+    '<div style="text-align: center; color: #666; font-size: 0.9em;">'
+    '<p>✨ <strong>Winda\'s First Deployed App</strong> ✨</p>'
+    f'<p>Deployed on {datetime.now().strftime("%Y-%m-%d")} | Not financial advice</p>'
+    '</div>',
+    unsafe_allow_html=True
+)

@@ -2,9 +2,11 @@
 headless = true
 enableCORS = false
 enableXsrfProtection = false
+port = 8501
 
 [browser]
 serverAddress = "0.0.0.0"
+gatherUsageStats = false
 
 [theme]
 primaryColor = "#3B82F6"
@@ -13,7 +15,7 @@ secondaryBackgroundColor = "#F0F2F6"
 textColor = "#262730"
 font = "sans serif"
 
-# Plotly configuration
-[plotly]
-# Ensure Plotly works in headless mode
-kaleido = true
+# Add sidebar theme to fix warnings
+[theme.sidebar]
+backgroundColor = "#F0F2F6"
+textColor = "#262730"
